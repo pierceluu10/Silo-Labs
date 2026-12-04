@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import json
 from pathlib import PurePosixPath
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 from app.mcu import get_profile
 from app.schemas.state import GeneratedFile, Requirements
@@ -30,13 +29,6 @@ class MultiFileProject(BaseModel):
     """
 
     files: list[_GeneratedFileLLM] = Field(min_length=2)
-
-    @field_validator("files", mode="before")
-    @classmethod
-    def _decode_stringified_files(cls, value: object) -> object:
-        # Sonnet sometimes sends a large nested tool argument as a JSON-encoded string.
-        return json.loads(value) if isinstance(value, str) else value
-
 
 # A truncated tool_use fails schema validation and kills the run. Bare-metal
 # STM32 projects (hand-written I2C driver + sensor compensation) reach ~9k
@@ -112,7 +104,9 @@ async def compose_code(
         f"Produce the full project file tree."
     )
 
-    llm = sonnet(max_tokens=MAX_OUTPUT_TOKENS).with_structured_output(MultiFileProject)
+    # Native structured outputs (constrained decoding): with forced tool calling Sonnet
+    # intermittently sent `files` as a string of invalid JSON, crashing the run.
+    llm = sonnet(max_tokens=MAX_OUTPUT_TOKENS).with_structured_output(MultiFileProject, method="json_schema")
     result = await llm.ainvoke([SystemMessage(content=sys_msg), HumanMessage(content=user)])
     if not isinstance(result, MultiFileProject):
         try:

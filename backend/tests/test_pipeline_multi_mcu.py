@@ -71,7 +71,7 @@ class _ScriptedLLM:
         self.prompts = prompts
         self.schema = schema
 
-    def with_structured_output(self, schema: type) -> _ScriptedLLM:
+    def with_structured_output(self, schema: type, **_: Any) -> _ScriptedLLM:
         return _ScriptedLLM(self.prompts, schema)
 
     async def ainvoke(self, messages: list) -> Any:
