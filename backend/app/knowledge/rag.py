@@ -177,7 +177,10 @@ def grounding_context(query: str, mcu: str, k: int = DEFAULT_TOP_K, doc_k: int =
 
     Prose docs and registers are retrieved separately: thousands of register
     chunks would otherwise crowd the few vendor-doc sections out of the top k.
+    Returns "" when ``RAG_ENABLED`` is off (the no-RAG benchmark arm).
     """
+    if not get_settings().rag_enabled:
+        return ""
     hits = [
         *retrieve(query, mcu, doc_k, kind=KIND_VENDOR_DOC),
         *retrieve(query, mcu, doc_k, kind=KIND_ERRATA),

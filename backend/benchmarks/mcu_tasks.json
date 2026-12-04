@@ -1,0 +1,255 @@
+{
+  "description": "50 MCU firmware tasks: the same 25 prompts on each MCU with an ARM cross-compiler in this repo (RP2040 via pico-sdk, STM32F103 via CMSIS).",
+  "tasks": [
+    {
+      "id": "rp2040-i2c-bme280",
+      "mcu": "rp2040",
+      "prompt": "Read temperature, pressure and humidity from a BME280 over I2C every 2 seconds and print them over serial."
+    },
+    {
+      "id": "rp2040-i2c-mpu6050",
+      "mcu": "rp2040",
+      "prompt": "Read accelerometer and gyroscope data from an MPU6050 over I2C at 50 Hz and print the raw axes over serial."
+    },
+    {
+      "id": "rp2040-i2c-ssd1306",
+      "mcu": "rp2040",
+      "prompt": "Drive a 128x64 SSD1306 OLED over I2C and display an uptime counter that updates every second."
+    },
+    {
+      "id": "rp2040-i2c-bh1750",
+      "mcu": "rp2040",
+      "prompt": "Read ambient light in lux from a BH1750 over I2C once per second and print it over serial."
+    },
+    {
+      "id": "rp2040-i2c-sht31",
+      "mcu": "rp2040",
+      "prompt": "Read temperature and humidity from an SHT31 over I2C with CRC checking and print the values every 2 seconds."
+    },
+    {
+      "id": "rp2040-i2c-ina219",
+      "mcu": "rp2040",
+      "prompt": "Measure bus voltage and current with an INA219 over I2C and print power consumption every 500 ms."
+    },
+    {
+      "id": "rp2040-i2c-ads1115",
+      "mcu": "rp2040",
+      "prompt": "Sample channel 0 of an ADS1115 16-bit ADC over I2C in single-shot mode and print the voltage every 250 ms."
+    },
+    {
+      "id": "rp2040-i2c-ds3231",
+      "mcu": "rp2040",
+      "prompt": "Set the time on a DS3231 real-time clock over I2C, then print the current date and time every second."
+    },
+    {
+      "id": "rp2040-i2c-scanner",
+      "mcu": "rp2040",
+      "prompt": "Scan the I2C bus for all responding device addresses at startup and print the list over serial, repeating every 5 seconds."
+    },
+    {
+      "id": "rp2040-spi-max31855",
+      "mcu": "rp2040",
+      "prompt": "Read a K-type thermocouple through a MAX31855 over SPI and print the temperature and fault bits every second."
+    },
+    {
+      "id": "rp2040-spi-mcp3008",
+      "mcu": "rp2040",
+      "prompt": "Read all 8 channels of an MCP3008 ADC over SPI and print them as a comma-separated line every 200 ms."
+    },
+    {
+      "id": "rp2040-spi-w25q",
+      "mcu": "rp2040",
+      "prompt": "Read the JEDEC ID of a W25Q32 SPI flash chip at startup and print it, then write and read back a 16-byte test page."
+    },
+    {
+      "id": "rp2040-spi-max7219",
+      "mcu": "rp2040",
+      "prompt": "Drive an 8x8 LED matrix through a MAX7219 over SPI and scroll a simple pattern across it."
+    },
+    {
+      "id": "rp2040-uart-gps",
+      "mcu": "rp2040",
+      "prompt": "Read NMEA sentences from a GPS module on a second UART at 9600 baud, parse GPGGA, and print latitude and longitude."
+    },
+    {
+      "id": "rp2040-uart-echo",
+      "mcu": "rp2040",
+      "prompt": "Echo every byte received on a UART back to the sender at 115200 baud using a receive interrupt and a ring buffer."
+    },
+    {
+      "id": "rp2040-pwm-servo",
+      "mcu": "rp2040",
+      "prompt": "Generate a 50 Hz PWM signal to sweep an SG90 servo from 0 to 180 degrees and back continuously."
+    },
+    {
+      "id": "rp2040-pwm-led-fade",
+      "mcu": "rp2040",
+      "prompt": "Fade an LED smoothly in and out using PWM with a 1 kHz carrier and print the duty cycle over serial."
+    },
+    {
+      "id": "rp2040-pwm-buzzer",
+      "mcu": "rp2040",
+      "prompt": "Play a short melody on a passive piezo buzzer by varying the PWM frequency for each note."
+    },
+    {
+      "id": "rp2040-adc-pot",
+      "mcu": "rp2040",
+      "prompt": "Read a potentiometer on an ADC pin, average 16 samples, and print the voltage in millivolts every 100 ms."
+    },
+    {
+      "id": "rp2040-adc-internal-temp",
+      "mcu": "rp2040",
+      "prompt": "Read the MCU's internal temperature sensor through the ADC and print the temperature in Celsius every second."
+    },
+    {
+      "id": "rp2040-gpio-button-irq",
+      "mcu": "rp2040",
+      "prompt": "Toggle an LED each time a push button is pressed, using a GPIO edge interrupt with 50 ms software debounce, and print a press count."
+    },
+    {
+      "id": "rp2040-gpio-hcsr04",
+      "mcu": "rp2040",
+      "prompt": "Measure distance with an HC-SR04 ultrasonic sensor using a trigger pulse and echo timing, and print centimetres every 200 ms."
+    },
+    {
+      "id": "rp2040-gpio-dht11",
+      "mcu": "rp2040",
+      "prompt": "Bit-bang the single-wire protocol of a DHT11 sensor and print temperature and humidity every 2 seconds."
+    },
+    {
+      "id": "rp2040-multi-bme280-oled",
+      "mcu": "rp2040",
+      "prompt": "Read a BME280 over I2C and display the temperature, pressure and humidity on an SSD1306 OLED on the same bus."
+    },
+    {
+      "id": "rp2040-multi-adc-pwm",
+      "mcu": "rp2040",
+      "prompt": "Read a potentiometer with the ADC and use it to set the brightness of an LED via PWM, printing both values over serial."
+    },
+    {
+      "id": "stm32f103-i2c-bme280",
+      "mcu": "stm32f103",
+      "prompt": "Read temperature, pressure and humidity from a BME280 over I2C every 2 seconds and print them over serial."
+    },
+    {
+      "id": "stm32f103-i2c-mpu6050",
+      "mcu": "stm32f103",
+      "prompt": "Read accelerometer and gyroscope data from an MPU6050 over I2C at 50 Hz and print the raw axes over serial."
+    },
+    {
+      "id": "stm32f103-i2c-ssd1306",
+      "mcu": "stm32f103",
+      "prompt": "Drive a 128x64 SSD1306 OLED over I2C and display an uptime counter that updates every second."
+    },
+    {
+      "id": "stm32f103-i2c-bh1750",
+      "mcu": "stm32f103",
+      "prompt": "Read ambient light in lux from a BH1750 over I2C once per second and print it over serial."
+    },
+    {
+      "id": "stm32f103-i2c-sht31",
+      "mcu": "stm32f103",
+      "prompt": "Read temperature and humidity from an SHT31 over I2C with CRC checking and print the values every 2 seconds."
+    },
+    {
+      "id": "stm32f103-i2c-ina219",
+      "mcu": "stm32f103",
+      "prompt": "Measure bus voltage and current with an INA219 over I2C and print power consumption every 500 ms."
+    },
+    {
+      "id": "stm32f103-i2c-ads1115",
+      "mcu": "stm32f103",
+      "prompt": "Sample channel 0 of an ADS1115 16-bit ADC over I2C in single-shot mode and print the voltage every 250 ms."
+    },
+    {
+      "id": "stm32f103-i2c-ds3231",
+      "mcu": "stm32f103",
+      "prompt": "Set the time on a DS3231 real-time clock over I2C, then print the current date and time every second."
+    },
+    {
+      "id": "stm32f103-i2c-scanner",
+      "mcu": "stm32f103",
+      "prompt": "Scan the I2C bus for all responding device addresses at startup and print the list over serial, repeating every 5 seconds."
+    },
+    {
+      "id": "stm32f103-spi-max31855",
+      "mcu": "stm32f103",
+      "prompt": "Read a K-type thermocouple through a MAX31855 over SPI and print the temperature and fault bits every second."
+    },
+    {
+      "id": "stm32f103-spi-mcp3008",
+      "mcu": "stm32f103",
+      "prompt": "Read all 8 channels of an MCP3008 ADC over SPI and print them as a comma-separated line every 200 ms."
+    },
+    {
+      "id": "stm32f103-spi-w25q",
+      "mcu": "stm32f103",
+      "prompt": "Read the JEDEC ID of a W25Q32 SPI flash chip at startup and print it, then write and read back a 16-byte test page."
+    },
+    {
+      "id": "stm32f103-spi-max7219",
+      "mcu": "stm32f103",
+      "prompt": "Drive an 8x8 LED matrix through a MAX7219 over SPI and scroll a simple pattern across it."
+    },
+    {
+      "id": "stm32f103-uart-gps",
+      "mcu": "stm32f103",
+      "prompt": "Read NMEA sentences from a GPS module on a second UART at 9600 baud, parse GPGGA, and print latitude and longitude."
+    },
+    {
+      "id": "stm32f103-uart-echo",
+      "mcu": "stm32f103",
+      "prompt": "Echo every byte received on a UART back to the sender at 115200 baud using a receive interrupt and a ring buffer."
+    },
+    {
+      "id": "stm32f103-pwm-servo",
+      "mcu": "stm32f103",
+      "prompt": "Generate a 50 Hz PWM signal to sweep an SG90 servo from 0 to 180 degrees and back continuously."
+    },
+    {
+      "id": "stm32f103-pwm-led-fade",
+      "mcu": "stm32f103",
+      "prompt": "Fade an LED smoothly in and out using PWM with a 1 kHz carrier and print the duty cycle over serial."
+    },
+    {
+      "id": "stm32f103-pwm-buzzer",
+      "mcu": "stm32f103",
+      "prompt": "Play a short melody on a passive piezo buzzer by varying the PWM frequency for each note."
+    },
+    {
+      "id": "stm32f103-adc-pot",
+      "mcu": "stm32f103",
+      "prompt": "Read a potentiometer on an ADC pin, average 16 samples, and print the voltage in millivolts every 100 ms."
+    },
+    {
+      "id": "stm32f103-adc-internal-temp",
+      "mcu": "stm32f103",
+      "prompt": "Read the MCU's internal temperature sensor through the ADC and print the temperature in Celsius every second."
+    },
+    {
+      "id": "stm32f103-gpio-button-irq",
+      "mcu": "stm32f103",
+      "prompt": "Toggle an LED each time a push button is pressed, using a GPIO edge interrupt with 50 ms software debounce, and print a press count."
+    },
+    {
+      "id": "stm32f103-gpio-hcsr04",
+      "mcu": "stm32f103",
+      "prompt": "Measure distance with an HC-SR04 ultrasonic sensor using a trigger pulse and echo timing, and print centimetres every 200 ms."
+    },
+    {
+      "id": "stm32f103-gpio-dht11",
+      "mcu": "stm32f103",
+      "prompt": "Bit-bang the single-wire protocol of a DHT11 sensor and print temperature and humidity every 2 seconds."
+    },
+    {
+      "id": "stm32f103-multi-bme280-oled",
+      "mcu": "stm32f103",
+      "prompt": "Read a BME280 over I2C and display the temperature, pressure and humidity on an SSD1306 OLED on the same bus."
+    },
+    {
+      "id": "stm32f103-multi-adc-pwm",
+      "mcu": "stm32f103",
+      "prompt": "Read a potentiometer with the ADC and use it to set the brightness of an LED via PWM, printing both values over serial."
+    }
+  ]
+}

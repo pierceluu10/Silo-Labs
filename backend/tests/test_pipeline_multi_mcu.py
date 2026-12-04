@@ -1,13 +1,14 @@
 """Full LangGraph run for a non-RP2040 target with a scripted LLM.
 
 Exercises the real graph, schema validators, SVD address resolution, diagram
-rendering and build/sim skipping — only the model responses are canned, so a
-regression in MCU plumbing (e.g. the target ContextVar not reaching a node)
-fails here without an API key.
+rendering and the build -> code repair loop — only the model responses and the
+compiler are canned, so a regression in MCU plumbing (e.g. the target
+ContextVar not reaching a node) fails here without an API key or toolchain.
 """
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any
 
 import pytest
@@ -21,8 +22,10 @@ from app.agents import (
     supervisor,
     wokwi_diagram_generator,
 )
+from app.build.compiler import BuildResult
+from app.graph import pipeline
 from app.graph.event_bus import EventBus, set_bus
-from app.graph.pipeline import run_pipeline
+from app.graph.pipeline import MAX_CODE_RETRIES, run_pipeline
 from app.knowledge.graph import current_mcu
 from app.mcu import get_profile, profile as profile_module
 
@@ -57,7 +60,7 @@ _RESPONSES: dict[str, dict[str, Any]] = {
     "MultiFileProject": {
         "files": [
             {"path": "main.c", "content": '#include "stm32f1xx.h"\nint main(void) { for (;;) {} }\n'},
-            {"path": "CMakeLists.txt", "content": "project(firmware C ASM)\n"},
+            {"path": "CMakeLists.txt", "content": "add_executable(firmware main.c)\n"},
         ]
     },
 }
@@ -68,7 +71,7 @@ class _ScriptedLLM:
         self.prompts = prompts
         self.schema = schema
 
-    def with_structured_output(self, schema: type) -> _ScriptedLLM:
+    def with_structured_output(self, schema: type, **_: Any) -> _ScriptedLLM:
         return _ScriptedLLM(self.prompts, schema)
 
     async def ainvoke(self, messages: list) -> Any:
@@ -76,7 +79,9 @@ class _ScriptedLLM:
         # Every node must see the run's target MCU, or validators resolve against the wrong SVD.
         assert current_mcu() == STM32, f"{self.schema.__name__} ran with target {current_mcu()}"
         self.prompts.append((self.schema.__name__, messages[0].content))
-        return self.schema.model_validate(_RESPONSES[self.schema.__name__])
+        reply = _RESPONSES[self.schema.__name__]
+        # A list scripts successive calls, e.g. a rejected reply followed by its repair.
+        return self.schema.model_validate(reply.pop(0) if isinstance(reply, list) else reply)
 
 
 @pytest.fixture
@@ -100,7 +105,25 @@ def scripted(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return {"prompts": prompts, "grounding": grounding_queries}
 
 
-async def test_stm32_run_end_to_end(scripted: dict[str, Any]) -> None:
+COMPILER_ERROR = "main.c:1:10: error: 'I2C1' undeclared"
+
+
+def _script_builds(monkeypatch: pytest.MonkeyPatch, outcomes: list[bool]) -> list[list[str]]:
+    """Replace the STM32 compiler with one that returns ``outcomes`` in order; records each build's files."""
+    built: list[list[str]] = []
+
+    async def fake_build(files: list) -> BuildResult:
+        built.append([f.path for f in files])
+        ok = outcomes[len(built) - 1]
+        return BuildResult(success=ok, stdout="[100%] Built target firmware" if ok else COMPILER_ERROR, uf2_path=None)
+
+    profile = dataclasses.replace(get_profile(STM32), build_firmware=fake_build)
+    monkeypatch.setattr(pipeline, "_profile", lambda: profile)
+    return built
+
+
+async def test_stm32_run_end_to_end(scripted: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    _script_builds(monkeypatch, [True])
     bus = EventBus()
     set_bus(bus)
     state = await run_pipeline("Read a BME280 over I2C", "stm32-e2e", target_mcu=STM32)
@@ -113,8 +136,7 @@ async def test_stm32_run_end_to_end(scripted: dict[str, Any]) -> None:
     assert {c.clock_domain for c in state.clock_configs} >= {"HSE", "PLL", "SYSCLK"}
     assert state.wokwi_diagram["parts"][0]["type"] == "board-stm32-bluepill"
     assert state.generated_code.startswith('#include "stm32f1xx.h"')
-    assert not state.build_success
-    assert "build skipped" in state.build_stdout
+    assert state.build_success
     assert state.code_retries == 0
     assert state.simulate_log == "[sim] No compiled Blue Pill image — simulation skipped."
     assert state.pipeline_complete
@@ -130,3 +152,39 @@ async def test_stm32_run_end_to_end(scripted: dict[str, Any]) -> None:
     assert [e["pin_name"] for e in pin_events] == ["PB6", "PB7"]
     reasoning = " ".join(e["delta"] for e in events if e["type"] == "agent_reasoning")
     assert "STM32F103" in reasoning and "RP2040" not in reasoning
+
+
+async def test_build_failure_repairs_with_compiler_errors(scripted: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    built = _script_builds(monkeypatch, [False, False, True])
+    state = await run_pipeline("Read a BME280 over I2C", "stm32-repair", target_mcu=STM32)
+
+    assert state.build_success
+    assert len(built) == 3
+    assert state.code_retries == 2
+    code_prompts = [prompt for name, prompt in scripted["prompts"] if name == "MultiFileProject"]
+    assert "Previous attempt" not in code_prompts[0]
+    for repair_prompt in code_prompts[1:]:
+        assert COMPILER_ERROR in repair_prompt
+        assert "--- main.c ---" in repair_prompt
+
+
+async def test_repair_loop_stops_after_max_retries(scripted: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    built = _script_builds(monkeypatch, [False] * (MAX_CODE_RETRIES + 1))
+    state = await run_pipeline("Read a BME280 over I2C", "stm32-give-up", target_mcu=STM32)
+
+    assert not state.build_success
+    assert len(built) == MAX_CODE_RETRIES + 1
+    assert state.code_retries == MAX_CODE_RETRIES
+    assert state.pipeline_complete
+
+
+async def test_register_write_outside_svd_gets_one_repair_round(scripted: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    _script_builds(monkeypatch, [True])
+    good = _RESPONSES["RegisterWriteList"]
+    bad = {"writes": [{**good["writes"][0], "field_name": "NOT_A_FIELD"}]}
+    monkeypatch.setitem(_RESPONSES, "RegisterWriteList", [bad, good])
+
+    state = await run_pipeline("Read a BME280 over I2C", "stm32-svd-repair", target_mcu=STM32)
+
+    assert state.register_writes[0].address == STM32_I2C1_CCR
+    assert sum(name == "RegisterWriteList" for name, _ in scripted["prompts"]) == 2

@@ -52,7 +52,7 @@ class _PinScriptedLLM:
         self.uart_fixes = uart_fixes
         self.schema = schema
 
-    def with_structured_output(self, schema: type) -> _PinScriptedLLM:
+    def with_structured_output(self, schema: type, **_: Any) -> _PinScriptedLLM:
         return _PinScriptedLLM(self.calls, self.uart_fixes, schema)
 
     async def ainvoke(self, messages: list) -> Any:

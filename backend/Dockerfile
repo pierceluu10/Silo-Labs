@@ -4,6 +4,7 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PICO_SDK_PATH=/opt/pico-sdk \
+    STM32_CMSIS_PATH=/opt/stm32-cmsis \
     DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -30,6 +31,10 @@ RUN if [ ! -d "$PICO_SDK_PATH/.git" ]; then \
         && cd "$PICO_SDK_PATH" \
         && git submodule update --init --depth 1; \
     fi
+
+RUN git clone --depth 1 https://github.com/STMicroelectronics/cmsis_device_f1.git "$STM32_CMSIS_PATH/cmsis_device_f1" \
+    && git clone --depth 1 --filter=blob:none --sparse https://github.com/ARM-software/CMSIS_5.git "$STM32_CMSIS_PATH/CMSIS_5" \
+    && git -C "$STM32_CMSIS_PATH/CMSIS_5" sparse-checkout set CMSIS/Core/Include
 
 WORKDIR /app
 

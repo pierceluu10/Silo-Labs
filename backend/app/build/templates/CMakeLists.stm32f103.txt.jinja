@@ -1,0 +1,29 @@
+cmake_minimum_required(VERSION 3.13)
+
+set(CMAKE_SYSTEM_NAME Generic)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+set(CMAKE_C_COMPILER arm-none-eabi-gcc)
+set(CMAKE_CXX_COMPILER arm-none-eabi-g++)
+set(CMAKE_ASM_COMPILER arm-none-eabi-gcc)
+set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+
+project({{ project_name }} C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_EXECUTABLE_SUFFIX .elf)
+
+set(CMSIS_DEVICE ${STM32_CMSIS_PATH}/cmsis_device_f1)
+set(MCU_FLAGS -mcpu=cortex-m3 -mthumb)
+add_compile_options(${MCU_FLAGS} -ffunction-sections -fdata-sections)
+add_compile_definitions(STM32F103xB)
+include_directories(${CMSIS_DEVICE}/Include ${STM32_CMSIS_PATH}/CMSIS_5/CMSIS/Core/Include)
+
+{{ composed_cmake }}
+
+target_sources({{ project_name }} PRIVATE
+    ${CMSIS_DEVICE}/Source/Templates/gcc/startup_stm32f103xb.s
+    ${CMSIS_DEVICE}/Source/Templates/system_stm32f1xx.c)
+target_link_options({{ project_name }} PRIVATE ${MCU_FLAGS}
+    -T${CMSIS_DEVICE}/Source/Templates/gcc/linker/STM32F103XB_FLASH.ld
+    --specs=nano.specs --specs=nosys.specs -Wl,--gc-sections)
+add_custom_command(TARGET {{ project_name }} POST_BUILD
+    COMMAND arm-none-eabi-objcopy -O binary $<TARGET_FILE:{{ project_name }}> {{ project_name }}.bin)
