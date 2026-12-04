@@ -1,0 +1,185 @@
+{
+  "summary": {
+    "tasks": 2,
+    "errors": 1,
+    "compile_success_by_retries": {
+      "0": 0.5
+    },
+    "by_mcu": {
+      "rp2040": {
+        "tasks": 2,
+        "compile_success_by_retries": {
+          "0": 0.5
+        }
+      }
+    },
+    "elapsed_s": {
+      "median": 84.95,
+      "p90": 46.2,
+      "max": 123.7
+    },
+    "total_cost_usd": 0.5,
+    "address_proxy": {
+      "firmware_checked": 1,
+      "firmware_with_raw_addresses": 0,
+      "raw_addresses_referenced": 0,
+      "firmware_with_invalid_address": 0,
+      "invalid_rate": 0.0
+    }
+  },
+  "results": [
+    {
+      "id": "rp2040-gpio-button-irq",
+      "mcu": "rp2040",
+      "prompt": "Toggle an LED each time a push button is pressed, using a GPIO edge interrupt with 50 ms software debounce, and print a press count.",
+      "elapsed_s": 46.2,
+      "error": "UnknownRegisterError('RESETS.RESET.padsbank0 not in SVD')",
+      "build_outcomes": [],
+      "compiled": false,
+      "cost_usd": 0.2084,
+      "nodes": [
+        {
+          "node": "supervisor",
+          "feature_id": null,
+          "duration_ms": 6631,
+          "input_tokens": 1377,
+          "output_tokens": 351
+        },
+        {
+          "node": "requirements",
+          "feature_id": null,
+          "duration_ms": 1154,
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "node": "feature_pipeline",
+          "feature_id": "uart-log-0",
+          "duration_ms": 33068,
+          "input_tokens": 19737,
+          "output_tokens": 2489
+        },
+        {
+          "node": "feature_pipeline",
+          "feature_id": "gpio-pushbutton-0",
+          "duration_ms": 38046,
+          "input_tokens": 23302,
+          "output_tokens": 2173
+        }
+      ],
+      "first_attempt_addresses": null,
+      "attempt_files": [],
+      "build_stdout_tail": ""
+    },
+    {
+      "id": "rp2040-gpio-hcsr04",
+      "mcu": "rp2040",
+      "prompt": "Measure distance with an HC-SR04 ultrasonic sensor using a trigger pulse and echo timing, and print centimetres every 200 ms.",
+      "elapsed_s": 123.7,
+      "error": null,
+      "build_outcomes": [
+        true
+      ],
+      "compiled": true,
+      "cost_usd": 0.2901,
+      "nodes": [
+        {
+          "node": "supervisor",
+          "feature_id": null,
+          "duration_ms": 5471,
+          "input_tokens": 1378,
+          "output_tokens": 287
+        },
+        {
+          "node": "requirements",
+          "feature_id": null,
+          "duration_ms": 1199,
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "node": "feature_pipeline",
+          "feature_id": "uart-log-0",
+          "duration_ms": 31037,
+          "input_tokens": 19062,
+          "output_tokens": 2232
+        },
+        {
+          "node": "feature_pipeline",
+          "feature_id": "gpio-hcsr04-0",
+          "duration_ms": 47127,
+          "input_tokens": 24149,
+          "output_tokens": 3513
+        },
+        {
+          "node": "join_features",
+          "feature_id": null,
+          "duration_ms": 4,
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "node": "clocks",
+          "feature_id": null,
+          "duration_ms": 4118,
+          "input_tokens": 6958,
+          "output_tokens": 269
+        },
+        {
+          "node": "errata",
+          "feature_id": null,
+          "duration_ms": 1,
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "node": "render_diagram",
+          "feature_id": null,
+          "duration_ms": 0,
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "node": "code",
+          "feature_id": null,
+          "duration_ms": 16746,
+          "input_tokens": 9263,
+          "output_tokens": 876
+        },
+        {
+          "node": "build",
+          "feature_id": null,
+          "duration_ms": 26198,
+          "input_tokens": 0,
+          "output_tokens": 0
+        },
+        {
+          "node": "simulate",
+          "feature_id": null,
+          "duration_ms": 22509,
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      ],
+      "first_attempt_addresses": {
+        "referenced": [],
+        "invalid": []
+      },
+      "attempt_files": [
+        [
+          {
+            "path": "main.c",
+            "content": "#include <stdio.h>\n#include \"pico/stdlib.h\"\n#include \"hardware/gpio.h\"\n#include \"hardware/timer.h\"\n\n#define TRIG_PIN  2\n#define ECHO_PIN  3\n\n/* Send a 10 us trigger pulse and measure the echo pulse width.\n * Returns distance in centimetres, or -1 on timeout. */\nstatic float measure_distance_cm(void)\n{\n    /* Ensure TRIG is low before starting */\n    gpio_put(TRIG_PIN, 0);\n    sleep_us(2);\n\n    /* Send 10 us trigger pulse */\n    gpio_put(TRIG_PIN, 1);\n    sleep_us(10);\n    gpio_put(TRIG_PIN, 0);\n\n    /* Wait for ECHO to go high (with timeout ~30 ms) */\n    uint32_t timeout = 30000; /* us */\n    uint64_t t0 = time_us_64();\n    while (!gpio_get(ECHO_PIN)) {\n        if ((time_us_64() - t0) > timeout) {\n            return -1.0f; /* no echo start */\n        }\n    }\n\n    /* Measure how long ECHO stays high */\n    uint64_t echo_start = time_us_64();\n    while (gpio_get(ECHO_PIN)) {\n        if ((time_us_64() - echo_start) > timeout) {\n            return -1.0f; /* echo too long / no object */\n        }\n    }\n    uint64_t echo_end = time_us_64();\n\n    /* Distance = (pulse width in us) / 58  (speed of sound round-trip) */\n    uint64_t pulse_us = echo_end - echo_start;\n    float distance_cm = (float)pulse_us / 58.0f;\n    return distance_cm;\n}\n\nint main(void)\n{\n    stdio_init_all();\n\n    /* Configure TRIG pin as output, initially low */\n    gpio_init(TRIG_PIN);\n    gpio_set_dir(TRIG_PIN, GPIO_OUT);\n    gpio_put(TRIG_PIN, 0);\n\n    /* Configure ECHO pin as input, no pull */\n    gpio_init(ECHO_PIN);\n    gpio_set_dir(ECHO_PIN, GPIO_IN);\n    gpio_disable_pulls(ECHO_PIN);\n\n    printf(\"HC-SR04 distance sensor ready\\n\");\n\n    while (true) {\n        float dist = measure_distance_cm();\n        if (dist < 0.0f) {\n            printf(\"Distance: out of range\\n\");\n        } else {\n            printf(\"Distance: %.1f cm\\n\", dist);\n        }\n        sleep_ms(200);\n    }\n\n    return 0;\n}\n",
+            "language": "c"
+          },
+          {
+            "path": "CMakeLists.txt",
+            "content": "add_executable(firmware main.c)\ntarget_link_libraries(firmware pico_stdlib hardware_gpio)\npico_enable_stdio_usb(firmware 1)\npico_enable_stdio_uart(firmware 0)\npico_add_extra_outputs(firmware)\n",
+            "language": "cmake"
+          }
+        ]
+      ],
+      "build_stdout_tail": "o\n[ 84%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/audio/audio_device.c.o\n[ 84%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/net/ncm_device.c.o\n[ 85%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/net/ecm_rndis_device.c.o\n[ 86%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/src/rp2_common/pico_stdio_usb/stdio_usb.c.o\n[ 87%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/src/rp2_common/pico_stdio/stdio.c.o\n[ 88%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/src/rp2_common/pico_stdio_usb/reset_interface.c.o\n[ 90%] Building ASM object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/src/rp2_common/hardware_divider/divider.S.o\n[ 91%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/video/video_device.c.o\n[ 94%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/portable/raspberrypi/rp2040/dcd_rp2040.c.o\n[ 94%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/tusb.c.o\n[ 94%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/dfu/dfu_device.c.o\n[ 97%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/hid/hid_device.c.o\n[ 97%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/src/rp2_common/pico_stdio_usb/stdio_usb_descriptors.c.o\n[ 98%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/src/rp2_common/pico_fix/rp2040_usb_device_enumeration/rp2040_usb_device_enumeration.c.o\n[ 98%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/class/msc/msc_device.c.o\n[100%] Building C object CMakeFiles/firmware.dir/Users/pierceluu/pico-sdk/lib/tinyusb/src/common/tusb_fifo.c.o\n[100%] Linking CXX executable firmware.elf\n[100%] Built target firmware\n"
+    }
+  ]
+}

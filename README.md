@@ -155,6 +155,32 @@ ANTHROPIC_API_KEY=...
 WOKWI_CLI_TOKEN=...   # optional; fixture used if absent
 ```
 
+## Benchmark
+
+`backend/benchmarks/mcu_tasks.json` holds 50 tasks: the same 25 prompts (I2C/SPI/UART
+sensors and displays, PWM, ADC, GPIO bit-banging, multi-peripheral combos) on RP2040 and
+STM32F103, the two targets with an ARM cross-compiler. ESP32 is excluded (no Xtensa
+toolchain). `app.benchmark` runs each through the real pipeline (never the canned demo)
+and records every compile attempt, wall time, LLM cost and any hard-coded register address.
+
+```bash
+cd backend && STM32_CMSIS_PATH=~/stm32-cmsis python -m app.benchmark --concurrency 5
+```
+
+Run of 2026-12-04 (`benchmarks/results/20261204T215128Z-rag-retries3.json`, Sonnet 4.6, $16):
+
+| Metric | Result |
+|---|---|
+| Compiles on first attempt (0 retries) | 46/50 (92%) — RP2040 88%, STM32F103 96% |
+| Compiles within 3 retries | 48/50 (96%) — both first-attempt failures fixed on retry 1 |
+| Not compiled | 2 RP2040 runs crashed before code generation (SVD rejected an invented register field) |
+| End-to-end time | median 154 s, p90 254 s, 42/50 under 4 min (5 runs in parallel) |
+| Register specs indexed in ChromaDB | 4,901 (RP2040 1,182 · STM32F103 722 · ESP32 2,997) |
+| Hard-coded register addresses (proxy) | 0 raw addresses in 48 first-attempt firmwares; generated code uses SDK/CMSIS names, which the compiler checks |
+
+The address check (`app.knowledge.address_check`) is a static proxy for "cites real
+registers", not a measure of on-board failures, which need hardware.
+
 ## Tests
 
 ```bash

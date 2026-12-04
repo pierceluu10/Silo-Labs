@@ -139,6 +139,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tasks", type=Path, default=TASKS_PATH)
     parser.add_argument("--mcu", help="only run tasks for this MCU")
+    parser.add_argument("--task-id", action="append", help="only run these task ids (repeatable)")
     parser.add_argument("--limit", type=int, help="only run the first N tasks")
     parser.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     parser.add_argument("--label", default="run", help="suffix for the results file")
@@ -149,6 +150,8 @@ def main() -> None:
     tasks = json.loads(args.tasks.read_text())["tasks"]
     if args.mcu:
         tasks = [t for t in tasks if t["mcu"] == args.mcu]
+    if args.task_id:
+        tasks = [t for t in tasks if t["id"] in args.task_id]
     tasks = tasks[: args.limit]
 
     results = asyncio.run(run_benchmark(tasks, args.concurrency))
