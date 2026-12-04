@@ -79,7 +79,9 @@ class _ScriptedLLM:
         # Every node must see the run's target MCU, or validators resolve against the wrong SVD.
         assert current_mcu() == STM32, f"{self.schema.__name__} ran with target {current_mcu()}"
         self.prompts.append((self.schema.__name__, messages[0].content))
-        return self.schema.model_validate(_RESPONSES[self.schema.__name__])
+        reply = _RESPONSES[self.schema.__name__]
+        # A list scripts successive calls, e.g. a rejected reply followed by its repair.
+        return self.schema.model_validate(reply.pop(0) if isinstance(reply, list) else reply)
 
 
 @pytest.fixture
@@ -174,3 +176,15 @@ async def test_repair_loop_stops_after_max_retries(scripted: dict[str, Any], mon
     assert len(built) == MAX_CODE_RETRIES + 1
     assert state.code_retries == MAX_CODE_RETRIES
     assert state.pipeline_complete
+
+
+async def test_register_write_outside_svd_gets_one_repair_round(scripted: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    _script_builds(monkeypatch, [True])
+    good = _RESPONSES["RegisterWriteList"]
+    bad = {"writes": [{**good["writes"][0], "field_name": "NOT_A_FIELD"}]}
+    monkeypatch.setitem(_RESPONSES, "RegisterWriteList", [bad, good])
+
+    state = await run_pipeline("Read a BME280 over I2C", "stm32-svd-repair", target_mcu=STM32)
+
+    assert state.register_writes[0].address == STM32_I2C1_CCR
+    assert sum(name == "RegisterWriteList" for name, _ in scripted["prompts"]) == 2
