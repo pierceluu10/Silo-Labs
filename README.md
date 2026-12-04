@@ -58,13 +58,14 @@ graph TD
     feat --> join --> clk --> err
     err -.->|"critical · retry max 1"| req
     err -.-> render --> code --> build
-    build -.->|"failure · retry max 1"| code
+    build -.->|"failure · retry max 3"| code
     build -.->|"success"| sim --> done
 ```
 
 Solid arrows are unconditional edges. Dashed arrows are conditional edges
 (LangGraph routes through them based on state). The two retry edges are
-budget-bound — `code_retries` and `errata_retries` cap each at one attempt.
+budget-bound — `code_retries` caps compile repairs at `MAX_CODE_RETRIES = 3` and
+`errata_retries` caps the errata loop at one attempt.
 
 ### Nodes
 
@@ -77,8 +78,8 @@ budget-bound — `code_retries` and `errata_retries` cap each at one attempt.
 | `clocks` | Configure oscillator / PLL / bus clocks for the target | Sonnet 4.6 | Domains validated against the MCU profile |
 | `errata` | Errata cross-reference (hand-modeled for RP2040) | — | Critical workarounds loop back to `requirements` |
 | `render_diagram` | Build the merged Wokwi `diagram.json` | — | Deterministic render of all per-feature wires |
-| `code` | Generate multi-file project (drivers, headers, CMake, main.c) | Sonnet 4.6 | `MultiFileProject` schema, 12k token budget, build-stderr retry hint |
-| `build` | cmake + ninja + arm-none-eabi-gcc (RP2040) | — | Failure feeds tail of stderr back into `code`; skipped for MCUs without a toolchain |
+| `code` | Generate multi-file project (drivers, headers, CMake, main.c) | Sonnet 4.6 | `MultiFileProject` schema, 20k token budget; repairs see the failed files + compiler errors |
+| `build` | cmake + arm-none-eabi-gcc (RP2040, STM32F103) | — | Failure feeds the extracted compiler errors back into `code`; skipped for MCUs without a toolchain (ESP32) |
 | `simulate` | `wokwi-cli` (live) or fixture replay | — | Streams serial via SSE; finalizes metrics |
 
 ### LangGraph features actually used
@@ -101,7 +102,7 @@ domains against the right chip.
 | MCU | Board (Wokwi) | Framework | Build |
 |---|---|---|---|
 | `rp2040` | Raspberry Pi Pico | pico-sdk | arm-gcc → UF2, simulated |
-| `stm32f103` | Blue Pill | CMSIS bare-metal | code only |
+| `stm32f103` | Blue Pill | CMSIS bare-metal | arm-gcc → ELF/BIN (ST `cmsis_device_f1`), compile only |
 | `esp32` | ESP32 DevKitC V4 | ESP-IDF | code only |
 
 Adding an MCU: drop `knowledge_data/<mcu>.svd` (+ optional

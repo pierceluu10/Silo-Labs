@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import json
 from pathlib import PurePosixPath
 
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.mcu import get_profile
 from app.schemas.state import GeneratedFile, Requirements
@@ -29,6 +30,12 @@ class MultiFileProject(BaseModel):
     """
 
     files: list[_GeneratedFileLLM] = Field(min_length=2)
+
+    @field_validator("files", mode="before")
+    @classmethod
+    def _decode_stringified_files(cls, value: object) -> object:
+        # Sonnet sometimes sends a large nested tool argument as a JSON-encoded string.
+        return json.loads(value) if isinstance(value, str) else value
 
 
 # A truncated tool_use fails schema validation and kills the run. Bare-metal
