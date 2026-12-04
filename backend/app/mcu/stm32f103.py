@@ -1,8 +1,10 @@
-"""STMicro STM32F103C8 (Blue Pill) profile — bare-metal CMSIS, code emitted without a build."""
+"""STMicro STM32F103C8 (Blue Pill) profile — bare-metal CMSIS, cross-compiled with arm-none-eabi-gcc."""
 
 from __future__ import annotations
 
 from typing import Any
+
+from app.build.compiler import build_stm32f103_firmware
 
 from .profile import ClockPlanHint, McuProfile, register_profile
 
@@ -28,10 +30,22 @@ Write bare-metal C against the CMSIS device header "stm32f1xx.h":
   - Retarget printf by implementing _write() over USART1 (PA9 TX, 115200 baud).
   - A SysTick 1 ms tick provides delay_ms(); main() loops forever printing readings.
 
-Required files: "main.c" and "CMakeLists.txt". CMakeLists.txt is a complete standalone
-project for arm-none-eabi-gcc (-mcpu=cortex-m3 -mthumb), compiling main.c, any drivers,
-startup_stm32f103xb.s, and linking with STM32F103C8Tx_FLASH.ld; it produces firmware.elf
-and firmware.bin.
+Required files: "main.c" and "CMakeLists.txt".
+
+The build wrapper already provides the arm-none-eabi-gcc toolchain setup, -mcpu=cortex-m3
+-mthumb, the STM32F103xB define, CMSIS include paths, ST's startup_stm32f103xb.s (vector
+table), system_stm32f1xx.c (SystemInit, SystemCoreClock, SystemCoreClockUpdate), the linker
+script and newlib-nano/nosys. Do NOT define SystemInit or a vector table; name IRQ handlers
+exactly as in the startup file (e.g. USART1_IRQHandler, EXTI0_IRQHandler, SysTick_Handler).
+Call SystemCoreClockUpdate() after changing clocks.
+
+CMakeLists.txt rules — emit ONLY the project-specific lines below; nothing else:
+  add_executable(firmware main.c drivers/foo.c ...)   # list every .c you ship
+  target_include_directories(firmware PRIVATE ${CMAKE_CURRENT_LIST_DIR} ...)  # optional
+  target_link_libraries(firmware m)                    # optional, only if you use libm
+
+STRICTLY FORBIDDEN in CMakeLists.txt content: cmake_minimum_required, project(),
+toolchain/compiler settings, linker scripts, startup files, -mcpu flags.
 """
 
 _PERIPHERAL_EXAMPLE = """\
@@ -70,6 +84,6 @@ STM32F103_PROFILE = McuProfile(
     sdk_label="CMSIS bare-metal",
     code_composer_prompt=_CODE_COMPOSER_PROMPT,
     peripheral_example=_PERIPHERAL_EXAMPLE,
-    build_firmware=None,
+    build_firmware=build_stm32f103_firmware,
 )
 register_profile(STM32F103_PROFILE)

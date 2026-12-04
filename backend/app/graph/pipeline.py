@@ -16,6 +16,7 @@ from app.agents.pinout_resolver import resolve_pinout
 from app.agents.requirements_parser import parse_requirements
 from app.agents.supervisor import plan_features
 from app.agents.wokwi_diagram_generator import generate_diagram
+from app.build.compiler import compiler_errors
 from app.knowledge.graph import (
     DEFAULT_MCU,
     PinAssignment,
@@ -583,12 +584,20 @@ async def _node_code(state: DesignState) -> DesignState:
     assert state.requirements is not None
     _activity("code_composer", "includes", "Drafting includes + pin macros", "done")
 
+    if state.last_build_error_hint:
+        state.code_retries += 1
+        _activity(
+            "code_composer",
+            "build-retry",
+            f"Build failed — repairing with compiler errors (retry {state.code_retries}/{MAX_CODE_RETRIES})",
+            "active",
+        )
     # Combined retry hint: build failure + critical errata workaround.
     hint_chunks: list[str] = []
     if state.last_errata_hint:
         hint_chunks.append("Critical errata workarounds:\n" + state.last_errata_hint)
     if state.last_build_error_hint:
-        hint_chunks.append("Previous build stderr:\n" + state.last_build_error_hint)
+        hint_chunks.append("Compiler errors:\n" + state.last_build_error_hint)
     combined_hint = "\n\n".join(hint_chunks) if hint_chunks else None
     files = await compose_code(
         state.requirements,
@@ -597,6 +606,7 @@ async def _node_code(state: DesignState) -> DesignState:
         list(state.register_writes),
         target_mcu=state.target_mcu,
         build_error_hint=combined_hint,
+        previous_files=list(state.generated_files) if state.last_build_error_hint else None,
     )
     state.generated_files = files
     main_c, cmake = split_main_and_cmake(files)
@@ -663,13 +673,14 @@ async def _node_build(state: DesignState) -> DesignState:
     state.build_success = result.success
     state.uf2_artifact_path = result.uf2_path
     state.elf_artifact_path = result.elf_path
-    if result.success and result.uf2_path:
+    if result.success:
         # Successful build clears any prior retry hint so a future failure routes fresh.
         state.last_build_error_hint = None
-        emit({"type": "build_success", "uf2_url": f"/api/artifacts/{state.session_id}/firmware.uf2"})
+        uf2_url = f"/api/artifacts/{state.session_id}/firmware.uf2" if result.uf2_path else ""
+        emit({"type": "build_success", "uf2_url": uf2_url})
     else:
-        # Stash the tail of stderr so the conditional retry edge can hand it to code_composer.
-        state.last_build_error_hint = result.stdout[-1500:]
+        # Stash the compiler errors so the conditional retry edge can hand them to code_composer.
+        state.last_build_error_hint = compiler_errors(result.stdout)
         emit({"type": "build_failure", "error": "build failed", "stderr": result.stdout[-2000:]})
     return state
 
@@ -679,7 +690,7 @@ async def _node_simulate(state: DesignState) -> DesignState:
     emit({"type": "simulate_start"})
     lines: list[str] = []
     profile = _profile()
-    if profile.build_firmware is None:
+    if not state.uf2_artifact_path:
         # Fixture captures are RP2040 runs; replaying them for an uncompiled design would lie.
         lines.append(f"[sim] No compiled {profile.board_name} image — simulation skipped.")
         emit({"type": "simulate_output", "line": lines[0]})
@@ -694,7 +705,7 @@ async def _node_simulate(state: DesignState) -> DesignState:
     return state
 
 
-_MAX_CODE_RETRIES = 1
+MAX_CODE_RETRIES = 3
 _MAX_ERRATA_RETRIES = 1
 _MAX_PIN_CONFLICT_RETRIES = 1
 
@@ -708,27 +719,14 @@ def _route_after_join(state: DesignState):
 
 
 def _route_after_build(state: DesignState):
-    """Conditional edge after build: success -> simulate, failure -> retry code (max 1)."""
+    """Conditional edge after build: success -> simulate, failure -> repair code (max MAX_CODE_RETRIES).
+
+    Routers can't persist state changes, so ``_node_code`` counts the retry.
+    """
 
     if state.build_success or _profile().build_firmware is None:
         return "simulate"
-    if state.code_retries < _MAX_CODE_RETRIES:
-        # bump the retry counter so the next failure goes to simulate (giving up)
-        state.code_retries += 1
-        emit(
-            {
-                "type": "agent_activity",
-                "agent": "code_composer",
-                "key": "build-retry",
-                "label": (
-                    f"Build failed — re-composing with stderr context "
-                    f"(retry {state.code_retries}/{_MAX_CODE_RETRIES})"
-                ),
-                "status": "active",
-            }
-        )
-        return "code"
-    return "simulate"
+    return "code" if state.code_retries < MAX_CODE_RETRIES else "simulate"
 
 
 def _route_after_errata(state: DesignState):

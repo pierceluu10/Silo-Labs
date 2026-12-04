@@ -117,7 +117,7 @@ def test_diagram_uses_profile_board_and_numbered_ground(target: str) -> None:
     assert diagram["connections"][1][:2] == [f"{board}:GND.1", "ssd1306:GND"]
 
 
-@pytest.mark.parametrize("target", ["stm32f103"], indirect=True)
+@pytest.mark.parametrize("target", ["esp32"], indirect=True)
 def test_build_failure_without_toolchain_skips_retry(target: str) -> None:
     state = DesignState(session_id="s", user_prompt="p", target_mcu=target, build_success=False)
     assert _route_after_build(state) == "simulate"

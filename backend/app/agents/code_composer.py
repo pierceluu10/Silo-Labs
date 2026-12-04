@@ -31,6 +31,11 @@ class MultiFileProject(BaseModel):
     files: list[_GeneratedFileLLM] = Field(min_length=2)
 
 
+# A truncated tool_use fails schema validation and kills the run. Bare-metal
+# STM32 projects (hand-written I2C driver + sensor compensation) reach ~9k
+# output tokens, so 12k was too tight; 20k leaves headroom for repair rounds.
+MAX_OUTPUT_TOKENS = 20_000
+
 SYSTEM_BASE = """You are the Code Composer.
 
 Output a complete, compilable embedded firmware project as a list of files.
@@ -61,6 +66,7 @@ async def compose_code(
     *,
     target_mcu: str = "rp2040",
     build_error_hint: str | None = None,
+    previous_files: list[GeneratedFile] | None = None,
 ) -> list[GeneratedFile]:
     """Generate a multi-file firmware project tailored to the given MCU profile.
 
@@ -81,11 +87,12 @@ async def compose_code(
             f"{requirements.description}"
         )
     )
-    if build_error_hint:
-        sys_msg += (
-            "\n\n# Previous attempt failed during build — fix it this time\n"
-            + build_error_hint[-1500:]
+    if previous_files:
+        sys_msg += "\n\n# Previous attempt (failed to build) — fix it and return the full corrected file tree\n" + "\n".join(
+            f"--- {f.path} ---\n{f.content}" for f in previous_files
         )
+    if build_error_hint:
+        sys_msg += "\n\n# Why the previous attempt failed — fix every one of these\n" + build_error_hint
 
     user = (
         f"Task: {requirements.description}\n"
@@ -98,11 +105,7 @@ async def compose_code(
         f"Produce the full project file tree."
     )
 
-    # The MultiFileProject schema is larger than the legacy ComposedProject
-    # (variable-length files list, each with path/content/language). Sonnet
-    # occasionally truncates the tool_use args when the budget is tight; 12k
-    # leaves comfortable headroom for a 13 KB main.c + drivers + CMakeLists.
-    llm = sonnet(max_tokens=12_288).with_structured_output(MultiFileProject)
+    llm = sonnet(max_tokens=MAX_OUTPUT_TOKENS).with_structured_output(MultiFileProject)
     result = await llm.ainvoke([SystemMessage(content=sys_msg), HumanMessage(content=user)])
     if not isinstance(result, MultiFileProject):
         try:
